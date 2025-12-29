@@ -10,11 +10,14 @@ from sumy.summarizers.lsa import LsaSummarizer
 # --- SETUP & CONFIG ---
 st.set_page_config(page_title="Veritas | Integrity Engine", page_icon="🛡️", layout="wide")
 
-# Download necessary NLTK data (lightweight)
+# --- NLTK FIX ---
+# We download both 'punkt' and 'punkt_tab' to satisfy the new NLTK requirements
 try:
-    nltk.data.find('tokenizers/punkt')
-except LookupError:
     nltk.download('punkt')
+    nltk.download('punkt_tab')
+except Exception:
+    pass
+# ----------------
 
 # Custom CSS
 st.markdown("""
