@@ -1,14 +1,22 @@
 import streamlit as st
 from textblob import TextBlob
 from newspaper import Article
-from transformers import pipeline
 import plotly.graph_objects as go
-import time
+import nltk
+from sumy.parsers.plaintext import PlaintextParser
+from sumy.nlp.tokenizers import Tokenizer
+from sumy.summarizers.lsa import LsaSummarizer
 
-# --- CONFIGURATION ---
-st.set_page_config(page_title="Veritas 2.0 | Neural Integrity Engine", page_icon="👁️", layout="wide")
+# --- SETUP & CONFIG ---
+st.set_page_config(page_title="Veritas | Integrity Engine", page_icon="🛡️", layout="wide")
 
-# Custom CSS for the "Cyber-Security" aesthetic
+# Download necessary NLTK data (lightweight)
+try:
+    nltk.data.find('tokenizers/punkt')
+except LookupError:
+    nltk.download('punkt')
+
+# Custom CSS
 st.markdown("""
     <style>
     .stApp { background-color: #000000; color: #00ff41; font-family: 'Courier New', monospace; }
@@ -18,23 +26,7 @@ st.markdown("""
     </style>
     """, unsafe_allow_html=True)
 
-# --- NEURAL BRAIN (CACHED) ---
-@st.cache_resource
-def load_models():
-    # 1. Summarizer Brain (DistilBART is fast and light)
-    summarizer = pipeline("summarization", model="sshleifer/distilbart-cnn-12-6")
-    
-    # 2. Topic Classifier Brain (Zero-Shot)
-    classifier = pipeline("zero-shot-classification", model="facebook/bart-large-mnli")
-    return summarizer, classifier
-
-try:
-    with st.spinner("🧠 Booting Neural Networks... (This runs once)"):
-        summarizer_bot, classifier_bot = load_models()
-except Exception as e:
-    st.error(f"Error loading AI Models: {e}")
-
-# --- LOGIC ENGINE ---
+# --- LIGHTWEIGHT LOGIC ENGINE ---
 class VeritasEngine:
     def __init__(self):
         self.trigger_words = [
@@ -43,16 +35,31 @@ class VeritasEngine:
             "furious", "attack", "scandal", "absolute", "undeniably"
         ]
 
-    def analyze_sentiment(self, text):
+    def analyze(self, text):
         blob = TextBlob(text)
-        # Weigh subjective words heavily for manipulation score
-        score = (blob.sentiment.subjectivity * 60) + (abs(blob.sentiment.polarity) * 20)
+        # 1. Subjectivity & Polarity
+        subjectivity = blob.sentiment.subjectivity * 100
+        polarity = blob.sentiment.polarity
         
-        # Add points for trigger words
+        # 2. Trigger Word Search
         triggers = [w for w in text.split() if w.lower().strip(".,!?") in self.trigger_words]
+        
+        # 3. Calculate Score (0-100)
+        # Base score on subjectivity
+        score = subjectivity * 0.6 
+        # Add points for extreme negativity
+        if polarity < -0.2: score += 20
+        # Add points for trigger words
         score += len(triggers) * 5
         
         return min(100, score), triggers
+
+    def generate_summary(self, text, sentences_count=3):
+        # LSA Summarization (Math-based, very fast, low memory)
+        parser = PlaintextParser.from_string(text, Tokenizer("english"))
+        summarizer = LsaSummarizer()
+        summary = summarizer(parser.document, sentences_count)
+        return " ".join([str(sentence) for sentence in summary])
 
 # --- UI COMPONENTS ---
 def draw_gauge(score):
@@ -74,37 +81,16 @@ def draw_sidebar():
         st.header("🧠 About Veritas")
         st.markdown("""
         **Veritas is a 'Spam Filter for Logic'.**
-        
-        It scans news articles for emotional manipulation, subjectivity, and clickbait tactics.
+        It scans news for emotional manipulation and clickbait tactics.
         """)
-        
         st.divider()
-        
-        st.subheader("📖 How to use")
-        st.markdown("""
-        1. **Paste a URL** from any news site (CNN, Fox, BBC, etc.).
-        2. Click **"INITIATE SCAN"**.
-        3. Wait for the Neural Brain to read the text.
-        """)
-        
-        st.divider()
-        
-        st.subheader("🎨 Understanding the Colors")
-        st.markdown("""
-        - 🟢 **LOW RISK (0-40):** Factual, balanced reporting.
-        - 🟡 **MEDIUM RISK (40-70):** Contains opinion or some bias.
-        - 🔴 **HIGH RISK (70+):** Highly emotional; trying to manipulate you.
-        """)
-        
-        st.info("Built with Python, Transformers & Streamlit.")
+        st.info("Running in Lite Mode (Optimized for Speed)")
 
 # --- MAIN APP ---
 def main():
-    # Activate the Sidebar
     draw_sidebar()
-
-    st.title("👁️ VERITAS 2.0")
-    st.caption("NEURAL INTEGRITY & BIAS DETECTION SYSTEM")
+    st.title("🛡️ VERITAS LITE")
+    st.caption("INTEGRITY & BIAS DETECTION SYSTEM")
 
     col1, col2 = st.columns([3, 1])
     with col1:
@@ -124,49 +110,38 @@ def main():
             article.download()
             article.parse()
             
-            # 2. Analyze (Math)
+            # 2. Analyze
             engine = VeritasEngine()
-            manipulation_score, triggers = engine.analyze_sentiment(article.text)
+            manipulation_score, triggers = engine.analyze(article.text)
             
-            # 3. AI Classify (Topic)
-            status.info("🤖 Classifying Topic...")
-            topic_labels = ["Politics", "Disaster/Tragedy", "Finance", "Technology", "Entertainment"]
-            topic_result = classifier_bot(article.text[:1000], topic_labels) # Check first 1000 chars
-            top_topic = topic_result['labels'][0]
+            # 3. Summarize (The Lite Way)
+            status.info("⚡ Generating Summary...")
+            summary_text = engine.generate_summary(article.text)
             
-            # 4. AI Summarize
-            status.info("🧠 Generating Neural Summary...")
-            # Limit text to 3000 chars for speed, request concise summary
-            summary = summarizer_bot(article.text[:3000], max_length=130, min_length=30, do_sample=False)
-            summary_text = summary[0]['summary_text']
-            
-            status.empty() # Clear loading status
+            status.empty()
 
             # --- DISPLAY RESULTS ---
             st.divider()
             
-            # Top Bar: Topic & Verdict
-            m_col1, m_col2, m_col3 = st.columns(3)
+            # Top Metrics
+            m_col1, m_col2 = st.columns(2)
             with m_col1:
-                st.metric("DETECTED TOPIC", top_topic.upper())
+                st.metric("WORD COUNT", len(article.text.split()))
             with m_col2:
-                word_count = len(article.text.split())
-                st.metric("WORD COUNT", word_count)
-            with m_col3:
                 risk_level = "LOW" if manipulation_score < 40 else "HIGH" if manipulation_score > 70 else "MEDIUM"
                 st.metric("THREAT LEVEL", risk_level)
 
-            # Middle: Gauge & Summary
+            # Gauge & Summary
             c1, c2 = st.columns([1, 2])
             with c1:
                 draw_gauge(manipulation_score)
             with c2:
-                st.subheader("NEURAL SUMMARY")
+                st.subheader("CONTENT SUMMARY")
                 st.markdown(f"<div class='summary-box'>{summary_text}</div>", unsafe_allow_html=True)
 
-            # Bottom: Highlights
+            # Highlights
             st.divider()
-            with st.expander("🔍 VIEW MANIPULATION TRIGGERS", expanded=False):
+            with st.expander("🔍 VIEW TRIGGERS", expanded=False):
                 highlighted_text = article.text
                 for word in triggers:
                     highlighted_text = highlighted_text.replace(word, f"<span class='highlight'>{word}</span>")
