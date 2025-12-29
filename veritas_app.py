@@ -39,7 +39,8 @@ class VeritasEngine:
     def __init__(self):
         self.trigger_words = [
             "crisis", "catastrophe", "destroyed", "obliterated", "hates", 
-            "worst", "disastrous", "shocking", "demand", "clash", "nightmare"
+            "worst", "disastrous", "shocking", "demand", "clash", "nightmare",
+            "furious", "attack", "scandal", "absolute", "undeniably"
         ]
 
     def analyze_sentiment(self, text):
@@ -68,8 +69,40 @@ def draw_gauge(score):
     fig.update_layout(paper_bgcolor = "rgba(0,0,0,0)", height=250)
     st.plotly_chart(fig, use_container_width=True)
 
+def draw_sidebar():
+    with st.sidebar:
+        st.header("🧠 About Veritas")
+        st.markdown("""
+        **Veritas is a 'Spam Filter for Logic'.**
+        
+        It scans news articles for emotional manipulation, subjectivity, and clickbait tactics.
+        """)
+        
+        st.divider()
+        
+        st.subheader("📖 How to use")
+        st.markdown("""
+        1. **Paste a URL** from any news site (CNN, Fox, BBC, etc.).
+        2. Click **"INITIATE SCAN"**.
+        3. Wait for the Neural Brain to read the text.
+        """)
+        
+        st.divider()
+        
+        st.subheader("🎨 Understanding the Colors")
+        st.markdown("""
+        - 🟢 **LOW RISK (0-40):** Factual, balanced reporting.
+        - 🟡 **MEDIUM RISK (40-70):** Contains opinion or some bias.
+        - 🔴 **HIGH RISK (70+):** Highly emotional; trying to manipulate you.
+        """)
+        
+        st.info("Built with Python, Transformers & Streamlit.")
+
 # --- MAIN APP ---
 def main():
+    # Activate the Sidebar
+    draw_sidebar()
+
     st.title("👁️ VERITAS 2.0")
     st.caption("NEURAL INTEGRITY & BIAS DETECTION SYSTEM")
 
@@ -78,7 +111,9 @@ def main():
         url = st.text_input("ENTER TARGET URL:", placeholder="https://...")
     
     if st.button("INITIATE SCAN"):
-        if not url: return
+        if not url: 
+            st.warning("⚠️ Please enter a URL first.")
+            return
 
         status = st.empty()
         status.info("🕷️ Deploying Spiders...")
