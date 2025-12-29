@@ -1,0 +1,8 @@
+streamlit
+textblob
+newspaper3k
+transformers
+torch
+sentencepiece
+plotly
+lxml_html_clean
